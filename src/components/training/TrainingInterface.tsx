@@ -68,6 +68,8 @@ export function TrainingInterface({ scenario, onComplete }: TrainingInterfacePro
     startSession,
     sendMessage,
     endSession,
+    discardIfTooShort,
+    turnsToScore,
     formatTime,
   } = useTrainingSession();
 
@@ -272,7 +274,12 @@ export function TrainingInterface({ scenario, onComplete }: TrainingInterfacePro
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => navigate("/scenarios")}
+              onClick={() => {
+                // Leaving never scores; a too-short attempt is simply closed.
+                stopSpeaking();
+                discardIfTooShort();
+                navigate("/scenarios");
+              }}
               className="shrink-0 px-2 sm:px-3"
             >
               <ArrowLeft className="w-4 h-4 sm:mr-2" />
@@ -519,6 +526,7 @@ export function TrainingInterface({ scenario, onComplete }: TrainingInterfacePro
                       checklistState={sessionState.checklistState}
                       elapsedTime={formatTime(sessionState.elapsedSeconds)}
                       onEndSession={handleEndSession}
+                      turnsToScore={turnsToScore}
                     />
                   </div>
                 </DrawerContent>
@@ -606,6 +614,7 @@ export function TrainingInterface({ scenario, onComplete }: TrainingInterfacePro
           checklistState={sessionState.checklistState}
           elapsedTime={formatTime(sessionState.elapsedSeconds)}
           onEndSession={handleEndSession}
+          turnsToScore={turnsToScore}
         />
       )}
     </div>

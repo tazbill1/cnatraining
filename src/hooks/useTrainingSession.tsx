@@ -11,6 +11,7 @@ import { calculateEffectiveProgress, getEffectiveChecklist } from "@/lib/effecti
 import { toast } from "sonner";
 import { logger } from "@/lib/logger";
 import { AIRequestError, aiResponseError, aiInvokeError } from "@/lib/aiErrors";
+import { canScoreSession, countSalespersonTurns, turnsRemaining, TOO_SHORT_MESSAGE } from "@/lib/sessionRules";
 
 interface Message {
   id: string;
@@ -41,12 +42,17 @@ export function useTrainingSession() {
     startTime: null,
     elapsedSeconds: 0,
   });
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [streamingText, setStreamingText] = useState("");
   const [isGrading, setIsGrading] = useState(false);
   const [scoringError, setScoringError] = useState<string | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  // The saved session row is created lazily on the rep's first message.
+  // One shared promise per attempt guarantees a single row even if two
+  // messages are sent before the insert returns.
+  const rowRef = useRef<Promise<string> | null>(null);
+  const attemptRef = useRef(0);
 
   // Timer logic
   useEffect(() => {
@@ -68,14 +74,12 @@ export function useTrainingSession() {
     };
   }, [sessionState.isActive, sessionState.startTime]);
 
-  const startSession = useCallback(
-    async (scenario: Scenario) => {
-      if (!user) return;
-
-      setIsLoading(true);
-      setScoringError(null);
-      try {
-        // Create session in database
+  const ensureSessionRow = useCallback(
+    (scenario: Scenario): Promise<string> => {
+      if (rowRef.current) return rowRef.current;
+      if (!user) return Promise.reject(new Error("Not signed in"));
+      const attempt = attemptRef.current;
+      const created = (async () => {
         const { data, error } = await supabase
           .from("training_sessions")
           .insert({
@@ -88,43 +92,76 @@ export function useTrainingSession() {
           })
           .select()
           .single();
-
         if (error) throw error;
-
-        // For scenarios where the customer opens (e.g. objection handling),
-        // inject the opening line as the first assistant message
-        const initialMessages: Message[] = [];
-        if (scenario.customerOpens && scenario.openingLine) {
-          initialMessages.push({
-            id: crypto.randomUUID(),
-            role: "assistant",
-            content: scenario.openingLine,
-            timestamp: new Date(),
-          });
+        if (attemptRef.current === attempt) {
+          setSessionState((prev) => ({ ...prev, id: data.id }));
+        } else {
+          // The rep restarted before the save finished: close the stray row.
+          supabase.from("training_sessions").update({ status: "abandoned" }).eq("id", data.id)
+            .then(() => {}, (err) => logger.error("Failed to close unused session:", err));
         }
-
-        setSessionState({
-          id: data.id,
-          scenario,
-          messages: initialMessages,
-          checklistState: {},
-          isActive: true,
-          startTime: new Date(),
-          elapsedSeconds: 0,
-        });
-      } catch (error) {
-        logger.error("Error starting session:", error);
-        toast.error("Failed to start training session");
-      } finally {
-        setIsLoading(false);
-      }
+        return data.id as string;
+      })();
+      rowRef.current = created;
+      // A failed save is retried on the next message instead of being remembered.
+      created.catch(() => { if (rowRef.current === created) rowRef.current = null; });
+      return created;
     },
     [user, profile]
   );
 
+  /** Close the saved row for this attempt if it is too short to ever be scored. */
+  const discardIfTooShort = useCallback(() => {
+    const row = rowRef.current;
+    if (!row || canScoreSession(sessionState.messages)) return;
+    row.then(
+      (id) => supabase.from("training_sessions").update({ status: "abandoned" }).eq("id", id)
+        .then(() => {}, (err) => logger.error("Failed to close short session:", err)),
+      () => {},
+    );
+  }, [sessionState.messages]);
+
+  // Opens (or restarts) a role-play locally. Nothing is saved until the rep
+  // sends a first message; a customer opening line stays on screen only.
+  const startSession = useCallback(
+    (scenario: Scenario) => {
+      discardIfTooShort();
+      attemptRef.current += 1;
+      rowRef.current = null;
+      setScoringError(null);
+      setIsTyping(false);
+      setStreamingText("");
+
+      const initialMessages: Message[] = [];
+      if (scenario.customerOpens && scenario.openingLine) {
+        initialMessages.push({
+          id: crypto.randomUUID(),
+          role: "assistant",
+          content: scenario.openingLine,
+          timestamp: new Date(),
+        });
+      }
+
+      setSessionState({
+        id: null,
+        scenario,
+        messages: initialMessages,
+        checklistState: {},
+        isActive: true,
+        startTime: new Date(),
+        elapsedSeconds: 0,
+      });
+    },
+    [discardIfTooShort]
+  );
+
   const sendMessage = useCallback(
     async (content: string, options?: { onError?: (content: string) => void }) => {
-      if (!sessionState.id || !sessionState.scenario || !content.trim()) return;
+      if (!sessionState.isActive || !sessionState.scenario || !content.trim()) return;
+      const attempt = attemptRef.current;
+      // Start saving the session now, but never make the customer's reply wait for it.
+      const rowId = ensureSessionRow(sessionState.scenario);
+      rowId.catch((err) => logger.error("Failed to save training session:", err));
 
       const userMessage: Message = {
         id: crypto.randomUUID(),
@@ -205,6 +242,7 @@ export function useTrainingSession() {
           await new Promise((r) => setTimeout(r, 800));
           aiContent = await streamOnce();
         }
+        if (attemptRef.current !== attempt) return; // restarted while the customer was replying
         setStreamingText("");
         const aiMessage: Message = {
           id: crypto.randomUUID(),
@@ -248,31 +286,41 @@ export function useTrainingSession() {
           timestamp: m.timestamp.toISOString(),
         }));
         
-        supabase
-          .from("training_sessions")
-          .update({
-            conversation: conversationForDb,
-            checklist_state: newChecklistState,
-          })
-          .eq("id", sessionState.id)
+        rowId
+          .catch(() => ensureSessionRow(sessionState.scenario!))
+          .then((id) =>
+            supabase
+              .from("training_sessions")
+              .update({
+                conversation: conversationForDb,
+                checklist_state: newChecklistState,
+              })
+              .eq("id", id)
+          )
           .then(
             () => {},
             (err) => logger.error("Failed to save conversation:", err)
           );
       } catch (error) {
+        if (attemptRef.current !== attempt) return;
         logger.error("Error sending message:", error);
         setStreamingText("");
         toast.error(error instanceof AIRequestError ? error.message : "The customer didn't respond. Your message is back in the box — tap send to try again.");
         options?.onError?.(content);
       } finally {
-        setIsTyping(false);
+        if (attemptRef.current === attempt) setIsTyping(false);
       }
     },
-    [sessionState]
+    [sessionState, ensureSessionRow]
   );
 
   const endSession = useCallback(async () => {
-    if (!sessionState.id) return null;
+    if (!sessionState.scenario) return null;
+    // Same rule the server enforces: too short means no score.
+    if (!canScoreSession(sessionState.messages)) {
+      toast.error(TOO_SHORT_MESSAGE);
+      return null;
+    }
 
     if (timerRef.current) {
       clearInterval(timerRef.current);
@@ -281,6 +329,7 @@ export function useTrainingSession() {
     setIsGrading(true);
     setScoringError(null);
     try {
+      const sessionId = await ensureSessionRow(sessionState.scenario);
       // Calculate scores based on scenario type
       const checklistProgress = sessionState.scenario
         ? calculateEffectiveProgress(sessionState.scenario, sessionState.checklistState)
@@ -292,7 +341,7 @@ export function useTrainingSession() {
         : [];
       const evalResponse = await supabase.functions.invoke("evaluate-session", {
         body: {
-          sessionId: sessionState.id,
+          sessionId,
           messages: sessionState.messages,
           scenario: sessionState.scenario,
           checklistState: sessionState.checklistState,
@@ -311,7 +360,7 @@ export function useTrainingSession() {
       }));
 
       return {
-        sessionId: sessionState.id,
+        sessionId,
         ...evaluation,
         categories: evaluation.categories || null,
         overallTip: evaluation.overallTip || null,
@@ -331,7 +380,7 @@ export function useTrainingSession() {
     } finally {
       setIsGrading(false);
     }
-  }, [sessionState]);
+  }, [sessionState, ensureSessionRow]);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -349,6 +398,9 @@ export function useTrainingSession() {
     startSession,
     sendMessage,
     endSession,
+    discardIfTooShort,
+    salespersonTurns: countSalespersonTurns(sessionState.messages),
+    turnsToScore: turnsRemaining(sessionState.messages),
     formatTime,
   };
 }

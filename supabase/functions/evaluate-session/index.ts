@@ -4,6 +4,7 @@ import { evaluationSchema, parseEvaluation } from "../_shared/evaluationSchema.t
 import { requireDealership } from "../_shared/requireDealership.ts";
 import { requireAIRateLimit } from "../_shared/aiRateLimit.ts";
 import { gatewayErrorResponse, missingAIKeyResponse } from "../_shared/aiGatewayErrors.ts";
+import { canScoreSession, TOO_SHORT_MESSAGE } from "../_shared/sessionRules.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -225,6 +226,12 @@ serve(async (req) => {
     if (!validation.valid) {
       return new Response(JSON.stringify({ error: validation.error }),
         { status: validation.status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    // Too short to score: stop before the AI call and leave the session row untouched.
+    if (!canScoreSession(body.messages)) {
+      return new Response(JSON.stringify({ error: TOO_SHORT_MESSAGE, code: "conversation_too_short" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const { messages, scenario, checklistState, effectiveChecklistIds } = body;

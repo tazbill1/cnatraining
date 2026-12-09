@@ -8,12 +8,15 @@ import { filterChecklistByDifficulty } from "@/lib/difficulty";
 import { cn } from "@/lib/utils";
 import { Scenario } from "@/lib/scenarios";
 import { Progress } from "@/components/ui/progress";
+import { MIN_SALESPERSON_TURNS } from "@/lib/sessionRules";
 
 interface ChecklistPanelProps {
   scenario: Scenario;
   checklistState: Record<string, boolean>;
   elapsedTime: string;
   onEndSession: () => void;
+  /** Messages the rep still has to send before the session can be scored. */
+  turnsToScore: number;
 }
 
 function getChecklistForScenario(scenario: Scenario) {
@@ -69,7 +72,9 @@ export function ChecklistPanel({
   checklistState,
   elapsedTime,
   onEndSession,
+  turnsToScore,
 }: ChecklistPanelProps) {
+  const tooShort = turnsToScore > 0;
   const { checklist, title, progressLabel, grouped } = getChecklistForScenario(scenario);
   const completedCount = checklist.filter((item) => checklistState[item.id]).length;
   const progress = Math.round((completedCount / checklist.length) * 100);
@@ -211,10 +216,17 @@ export function ChecklistPanel({
       <div className="p-4 border-t border-border">
         <button
           onClick={onEndSession}
-          className="w-full py-3 px-4 bg-destructive text-destructive-foreground rounded-lg font-medium hover:bg-destructive/90 transition-colors"
+          disabled={tooShort}
+          aria-describedby={tooShort ? "end-session-hint" : undefined}
+          className="w-full min-h-[48px] py-3 px-4 bg-destructive text-destructive-foreground rounded-lg font-medium hover:bg-destructive/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-destructive"
         >
           End Session
         </button>
+        {tooShort && (
+          <p id="end-session-hint" className="mt-2 text-xs text-muted-foreground text-center">
+            Send at least {MIN_SALESPERSON_TURNS} messages to get scored ({turnsToScore} to go)
+          </p>
+        )}
       </div>
     </div>
   );

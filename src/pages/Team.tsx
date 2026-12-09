@@ -166,7 +166,7 @@ export default function Team() {
       const { data, error } = await supabase.functions.invoke("send-invite", {
         body: { email: inviteEmail.trim(), firstName: inviteFirstName.trim(), lastName: inviteLastName.trim(), role: inviteRole, dealershipId: inviteDealershipId },
       });
-      if (error) throw error;
+      if (error) throw await aiInvokeError(error, "Failed to send the invitation. Please try again.");
       if (data?.error) throw new Error(data.error);
       toast.success(`Invite sent to ${inviteEmail.trim()} as ${inviteRole} (${dealershipName})`);
       setInviteEmail("");
@@ -175,7 +175,7 @@ export default function Team() {
       setInviteRole("salesperson");
       fetchInvitations();
     } catch (err: any) {
-      toast.error(`Failed to send invite: ${err.message}`);
+      toast.error(err instanceof Error && err.message ? err.message : "Failed to send the invitation. Please try again.");
     } finally {
       setIsSendingInvite(false);
     }
@@ -187,12 +187,12 @@ export default function Team() {
       const { data, error } = await supabase.functions.invoke("send-invite", {
         body: { email: inv.email, resend: true, dealershipId: inv.dealership_id, role: inv.role },
       });
-      if (error) throw error;
+      if (error) throw await aiInvokeError(error, "Failed to resend the invitation. Please try again.");
       if (data?.error) throw new Error(data.error);
       toast.success(`Invite resent to ${inv.email}`);
       fetchInvitations();
     } catch (err: any) {
-      toast.error(`Failed to resend: ${err.message}`);
+      toast.error(err instanceof Error && err.message ? err.message : "Failed to resend the invitation. Please try again.");
     } finally {
       setResendingId(null);
     }

@@ -24,6 +24,6 @@
 - module_completions.module_id stores custom courses as 'dealership-<uuid>' while progress and assignment rows hold the bare uuid; server code must add the prefix before comparing. Email links are built only from the fixed site URL, never from a request body, and course links are /learn/dealership/<uuid>. Why: mismatched ids nudged people who had finished, and caller-supplied URLs could redirect a whole team.
 - notify-new-module is limited to super_admin or a manager of the target dealership. Why: it emails every member and pending invitee.
 - Role-plays are scoreable only at MIN_SALESPERSON_TURNS in _shared/sessionRules.ts (re-exported by src/lib/sessionRules.ts); evaluate-session enforces it before the AI call and the End Session button mirrors it. useTrainingSession creates the training_sessions row lazily on the first sent message through one shared promise per attempt, and Restart/Back mark a too-short row 'abandoned'. Why: empty conversations were being scored and opening a scenario left junk rows.
-- send-invite 403s managers on another dealership's invitation/account; existing-invitation writes use ownRows. Why: no cross-dealership re-invites.
 - Function failures shown to users use aiInvokeError. Why: show the server's reason.
 - Missing lazy-page files: src/lib/staleChunkReload reloads once. Why: blank tabs after publish.
+- invitations: managers SELECT/DELETE only; send-invite writes, 403s other dealerships (ownRows); handle_new_user caps role by invited_by. Why: no takeovers/minted admins.

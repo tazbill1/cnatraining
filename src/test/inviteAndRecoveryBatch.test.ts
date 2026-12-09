@@ -188,9 +188,9 @@ describe("Team removal errors show the server's reason", () => {
     expect((await aiInvokeError(new Error("network down"), "Failed to remove")).message).toBe("Failed to remove");
   });
 
-  it("is wired into both Team actions", () => {
+  it("is wired into the Team removal and invite actions", () => {
     const team = readFileSync("src/pages/Team.tsx", "utf8");
-    expect(team.match(/throw await aiInvokeError\(error,/g)?.length).toBe(2);
+    expect(team.match(/throw await aiInvokeError\(error,/g)?.length).toBe(4);
   });
 });
 

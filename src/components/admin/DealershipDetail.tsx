@@ -22,6 +22,7 @@ import { useDealershipSettingsForId, DealershipSettings } from "@/hooks/useDeale
 import { toast } from "sonner";
 import { ContentTab } from "./ContentTab";
 import { DrillsTab } from "./DrillsTab";
+import { aiInvokeError } from "@/lib/aiErrors";
 import { InvitePerson, parseInviteRows, parseInviteText, splitAlreadyInvited } from "@/lib/inviteList";
 
 interface DealershipDetailProps {
@@ -476,13 +477,13 @@ function InviteSection({ dealershipId, invitations, onRefresh }: { dealershipId:
           ? { email: sendEmail, dealershipId, resend: true }
           : { email: sendEmail, dealershipId, firstName: firstName.trim(), lastName: lastName.trim() },
       });
-      if (error) throw error;
+      if (error) throw await aiInvokeError(error, isResend ? "Failed to resend the invitation. Please try again." : "Failed to send the invitation. Please try again.");
       if (data?.error) throw new Error(data.error);
       toast.success(data?.message || `Invitation sent to ${sendEmail}`);
       if (!isResend) { setEmail(""); setFirstName(""); setLastName(""); }
       onRefresh();
     } catch (err: any) {
-      toast.error(err.message || "Failed to send invitation");
+      toast.error(err instanceof Error && err.message ? err.message : "Failed to send the invitation. Please try again.");
     } finally {
       setSending(false);
       setResending(null);
@@ -604,11 +605,11 @@ function BulkInvite({ dealershipId, invitedEmails, onRefresh }: { dealershipId: 
         const { data, error } = await supabase.functions.invoke("send-invite", {
           body: { email: person.email, dealershipId, firstName: person.firstName, lastName: person.lastName },
         });
-        if (error) throw error;
+        if (error) throw await aiInvokeError(error, "Failed to send the invitation. Please try again.");
         if (data?.error) throw new Error(data.error);
         sent.push(person.email);
       } catch (err) {
-        failed.push({ email: person.email, reason: err instanceof Error ? err.message : "Failed to send invitation" });
+        failed.push({ email: person.email, reason: err instanceof Error && err.message ? err.message : "Failed to send the invitation. Please try again." });
       }
       setProgress({ done: sent.length + failed.length, total: toInvite.length });
     }

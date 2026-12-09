@@ -92,6 +92,13 @@
       "when": 1793805929173,
       "tag": "0012_fix_consume_ai_request_now_variable",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796787274646,
+      "tag": "0013_close_invitation_role_escalation",
+      "breakpoints": true
     }
   ]
 }

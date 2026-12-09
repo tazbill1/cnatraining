@@ -1138,6 +1138,7 @@ export type Database = {
           full_name: string
           id: string
           last_active_at: string | null
+          last_sign_in_at: string | null
           updated_at: string
           user_id: string
           voice_enabled: boolean | null
@@ -1154,6 +1155,7 @@ export type Database = {
           full_name?: string
           id?: string
           last_active_at?: string | null
+          last_sign_in_at?: string | null
           updated_at?: string
           user_id: string
           voice_enabled?: boolean | null
@@ -1169,6 +1171,7 @@ export type Database = {
           full_name?: string
           id?: string
           last_active_at?: string | null
+          last_sign_in_at?: string | null
           updated_at?: string
           user_id?: string
           voice_enabled?: boolean | null

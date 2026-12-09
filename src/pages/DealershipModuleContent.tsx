@@ -554,9 +554,6 @@ export default function DealershipModuleContent() {
                         <p className="text-lg font-semibold text-foreground">
                           Passed — Score: {score}%
                         </p>
-                        <p className="text-xs text-muted-foreground">
-                          Need {QUIZ_PASS_THRESHOLD}% to complete this module.
-                        </p>
                         {roleplays.length > 0 && (
                           <div className="pt-4 mt-2 border-t border-border text-left space-y-3">
                             <p className="text-sm font-semibold text-foreground text-center">

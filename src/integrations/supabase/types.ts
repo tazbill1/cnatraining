@@ -21,6 +21,7 @@ export type Database = {
           id: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           function_name: string
@@ -56,6 +57,7 @@ export type Database = {
           user_id: string | null
           viewport: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dealership_id?: string | null
@@ -119,6 +121,7 @@ export type Database = {
           team_assignment_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_by?: string | null
           created_at?: string
@@ -176,6 +179,7 @@ export type Database = {
           quiz_score: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           dealership_id?: string | null
           id?: string
@@ -204,6 +208,7 @@ export type Database = {
           id: string
           module_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_by?: string | null
           created_at?: string
@@ -260,6 +265,7 @@ export type Database = {
           trade_vehicle: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           buyer_type?: string
           category?: string
@@ -329,6 +335,7 @@ export type Database = {
           title_override: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dealership_id: string
@@ -373,6 +380,7 @@ export type Database = {
           updated_at: string
           video_url: string | null
         }
+        ComputedFields: never
         Insert: {
           content_html?: string | null
           content_type?: string
@@ -423,6 +431,7 @@ export type Database = {
           video_title: string | null
           video_url: string | null
         }
+        ComputedFields: never
         Insert: {
           announced_at?: string | null
           base_module_id?: string | null
@@ -473,7 +482,7 @@ export type Database = {
           created_at: string
           customer_quote: string
           customer_setup: string
-          decision_points: Json
+          decision_points: NonNullable<Json>
           difficulty: string
           id: string
           is_active: boolean
@@ -482,12 +491,13 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category?: string
           created_at?: string
           customer_quote: string
           customer_setup: string
-          decision_points?: Json
+          decision_points?: NonNullable<Json>
           difficulty?: string
           id?: string
           is_active?: boolean
@@ -501,7 +511,7 @@ export type Database = {
           created_at?: string
           customer_quote?: string
           customer_setup?: string
-          decision_points?: Json
+          decision_points?: NonNullable<Json>
           difficulty?: string
           id?: string
           is_active?: boolean
@@ -526,16 +536,17 @@ export type Database = {
           explanation: string | null
           id: string
           module_id: string
-          options: Json
+          options: NonNullable<Json>
           question: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           explanation?: string | null
           id?: string
           module_id: string
-          options?: Json
+          options?: NonNullable<Json>
           question: string
           sort_order?: number
         }
@@ -544,7 +555,7 @@ export type Database = {
           explanation?: string | null
           id?: string
           module_id?: string
-          options?: Json
+          options?: NonNullable<Json>
           question?: string
           sort_order?: number
         }
@@ -578,6 +589,7 @@ export type Database = {
           updated_at: string
           voice_training_enabled: boolean | null
         }
+        ComputedFields: never
         Insert: {
           certificates_enabled?: boolean | null
           completion_deadline_days?: number | null
@@ -635,6 +647,7 @@ export type Database = {
           slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -665,6 +678,7 @@ export type Database = {
           user_id: string
           vehicle: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dealership_id?: string | null
@@ -702,6 +716,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           best_streak?: number
           created_at?: string
@@ -747,6 +762,7 @@ export type Database = {
           status: string
           template_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_message?: string | null
@@ -779,6 +795,7 @@ export type Database = {
           transactional_email_ttl_minutes: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           auth_email_ttl_minutes?: number
           batch_size?: number
@@ -807,6 +824,7 @@ export type Database = {
           token: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -836,6 +854,7 @@ export type Database = {
           team_assignment_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_by?: string | null
           created_at?: string
@@ -880,6 +899,7 @@ export type Database = {
           due_days: number | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_by?: string | null
           created_at?: string
@@ -921,6 +941,7 @@ export type Database = {
           status: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dealership_id?: string | null
@@ -964,6 +985,7 @@ export type Database = {
           quiz_score: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string
           dealership_id?: string | null
@@ -1000,6 +1022,7 @@ export type Database = {
           user_id: string
           watched_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1030,7 +1053,7 @@ export type Database = {
       }
       product_questions: {
         Row: {
-          choices: Json
+          choices: NonNullable<Json>
           coaching: string | null
           created_at: string
           dealership_id: string
@@ -1050,8 +1073,9 @@ export type Database = {
           trim: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          choices: Json
+          choices: NonNullable<Json>
           coaching?: string | null
           created_at?: string
           dealership_id: string
@@ -1072,7 +1096,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          choices?: Json
+          choices?: NonNullable<Json>
           coaching?: string | null
           created_at?: string
           dealership_id?: string
@@ -1118,6 +1142,7 @@ export type Database = {
           user_id: string
           voice_enabled: boolean | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           coaching_intensity?: string | null
@@ -1173,6 +1198,7 @@ export type Database = {
           user_id: string
           walk_ins_goal: number
         }
+        ComputedFields: never
         Insert: {
           close_rate_goal?: number
           created_at?: string
@@ -1222,6 +1248,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           customer_name: string
@@ -1260,6 +1287,7 @@ export type Database = {
           metadata: Json | null
           reason: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -1295,6 +1323,7 @@ export type Database = {
           status: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ai_feedback?: Json | null
           checklist_state?: Json | null
@@ -1347,6 +1376,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
@@ -1366,17 +1396,18 @@ export type Database = {
           dealership_id: string | null
           drill_key: string
           id: string
-          question_ids: Json
+          question_ids: NonNullable<Json>
           score: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
           dealership_id?: string | null
           drill_key: string
           id?: string
-          question_ids: Json
+          question_ids: NonNullable<Json>
           score?: number | null
           user_id: string
         }
@@ -1386,7 +1417,7 @@ export type Database = {
           dealership_id?: string | null
           drill_key?: string
           id?: string
-          question_ids?: Json
+          question_ids?: NonNullable<Json>
           score?: number | null
           user_id?: string
         }
@@ -1400,6 +1431,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           dealership_id?: string | null
           id?: string
@@ -1429,7 +1461,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      close_abandoned_training_sessions: { Args: never; Returns: number }
+      close_abandoned_training_sessions: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       consume_ai_request: {
         Args: { _function_name: string; _user_id: string }
         Returns: Json
@@ -1463,7 +1498,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      public_learning_catalog: { Args: never; Returns: Json }
+      public_learning_catalog: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
     }
     Enums: {
       app_role: "salesperson" | "manager" | "super_admin"

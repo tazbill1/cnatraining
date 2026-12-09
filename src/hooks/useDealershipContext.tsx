@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useQuery } from "@tanstack/react-query";
 
 interface Dealership {
   id: string;
@@ -11,6 +12,7 @@ interface Dealership {
 
 interface DealershipContextType {
   dealerships: Dealership[];
+  ownDealership: Dealership | null;
   selectedDealershipId: string | null;
   selectedDealership: Dealership | null;
   setSelectedDealershipId: (id: string | null) => void;
@@ -26,7 +28,21 @@ interface DealershipContextType {
 const DealershipContext = createContext<DealershipContextType | undefined>(undefined);
 
 export function DealershipProvider({ children }: { children: ReactNode }) {
-  const { isSuperAdmin, user } = useAuth();
+  const { isSuperAdmin, user, profile } = useAuth();
+  const ownDealershipId = !isSuperAdmin && user ? profile?.dealership_id : null;
+  const { data: ownDealership = null } = useQuery({
+    queryKey: ["own-dealership", user?.id, ownDealershipId],
+    enabled: !!ownDealershipId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("dealerships")
+        .select("id, name, slug, is_active")
+        .eq("id", ownDealershipId!)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
   const [dealerships, setDealerships] = useState<Dealership[]>([]);
   const [selectedDealershipId, setSelectedDealershipId] = useState<string | null>(null);
   const [previewDealershipId, setPreviewDealershipId] = useState<string | null>(null);
@@ -57,6 +73,7 @@ export function DealershipProvider({ children }: { children: ReactNode }) {
     <DealershipContext.Provider
       value={{
         dealerships,
+        ownDealership: ownDealershipId ? ownDealership : null,
         selectedDealershipId,
         selectedDealership,
         setSelectedDealershipId,

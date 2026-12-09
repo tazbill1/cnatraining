@@ -35,10 +35,10 @@ export function filterNavItems(settings: { leaderboard_enabled?: boolean | null;
 /** Single source of truth for "which dealership am I looking at". */
 export function useActiveScope() {
   const { profile, isSuperAdmin } = useAuth();
-  const { previewDealership, selectedDealership, dealerships } = useDealershipContext();
+  const { previewDealership, selectedDealership, dealerships, ownDealership } = useDealershipContext();
   const single = dealerships.length === 1 ? dealerships[0] : null;
-  const dealership = previewDealership || selectedDealership || single;
+  const dealership = isSuperAdmin ? previewDealership || selectedDealership || single : ownDealership;
   const isAll = isSuperAdmin && !dealership;
-  const name = dealership?.name || (isSuperAdmin ? "All Dealerships" : profile?.dealership_name) || "Dealership";
+  const name = dealership?.name || (isSuperAdmin ? "All Dealerships" : "Dealership");
   return { name, isAll, isPreviewing: !!previewDealership, dealershipId: dealership?.id ?? (isSuperAdmin ? null : profile?.dealership_id ?? null) };
 }

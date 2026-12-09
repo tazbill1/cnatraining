@@ -32,7 +32,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { profile, user } = useAuth();
   const { settings } = useDealershipSettings();
-  const { dealershipId } = useActiveScope();
+  const { dealershipId, name: dealershipName } = useActiveScope();
   const [scenarioNames, setScenarioNames] = useState<Record<string, string>>({});
   const [sessions, setSessions] = useState<SessionData[]>([]);
   const [stats, setStats] = useState({
@@ -113,7 +113,6 @@ export default function Dashboard() {
   };
 
   const firstName = displayUserName(profile?.full_name, profile?.email).split(" ")[0];
-  const dealershipName = profile?.dealership_name;
   const hasWelcome = !!(settings?.custom_welcome_message?.trim());
   const hasTagline = !!(settings?.dealership_tagline?.trim());
 

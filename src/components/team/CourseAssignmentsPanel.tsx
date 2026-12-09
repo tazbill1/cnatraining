@@ -113,8 +113,10 @@ export function CourseAssignmentsPanel({ dealershipId, members }: { dealershipId
 
   const grouped = useMemo<Group[]>(() => {
     const groups: Group[] = [];
+    // Hide rows whose person is no longer on this dealership's team (e.g. deleted accounts).
+    const memberIds = new Set(members.map((m) => m.user_id));
     const cMap = new Map<string, CourseAssignment[]>();
-    for (const a of assignments) cMap.set(a.module_id, [...(cMap.get(a.module_id) || []), a]);
+    for (const a of assignments) if (memberIds.has(a.user_id)) cMap.set(a.module_id, [...(cMap.get(a.module_id) || []), a]);
     for (const [moduleId, rows] of cMap) {
       const isDone = (r: CourseAssignment) => completed.has(`${r.user_id}:dealership-${r.module_id}`);
       groups.push({
@@ -128,7 +130,7 @@ export function CourseAssignmentsPanel({ dealershipId, members }: { dealershipId
       });
     }
     const gMap = new Map<string, GameAssignment[]>();
-    for (const a of gameAssignments) gMap.set(a.drill_key, [...(gMap.get(a.drill_key) || []), a]);
+    for (const a of gameAssignments) if (memberIds.has(a.user_id)) gMap.set(a.drill_key, [...(gMap.get(a.drill_key) || []), a]);
     for (const [drillKey, rows] of gMap) {
       const isDone = (r: GameAssignment) => played.has(`${r.user_id}:${r.drill_key}`);
       const title =
@@ -144,7 +146,7 @@ export function CourseAssignmentsPanel({ dealershipId, members }: { dealershipId
       });
     }
     return groups;
-  }, [assignments, courses, completed, teamCourseIds, gameAssignments, games, played, teamGameKeys]);
+  }, [assignments, courses, completed, teamCourseIds, gameAssignments, games, played, teamGameKeys, members]);
 
   const submit = async () => {
     if (!dealershipId) return;

@@ -1477,6 +1477,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      needs_invite_password_setup: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       persist_verified_drill_result: {
         Args: { _run_id: string; _score: number; _user_id: string }
         Returns: {

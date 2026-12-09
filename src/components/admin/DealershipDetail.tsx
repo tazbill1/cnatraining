@@ -19,6 +19,7 @@ import { ArrowLeft, Users, Activity, Mail, Loader2, Save, Settings, Plus, Wand2,
 import { supabase } from "@/integrations/supabase/client";
 import { formatDistanceToNow } from "date-fns";
 import { trainingModules } from "@/lib/modules";
+import { channelCategories } from "@/lib/categories";
 import { useDealershipSettingsForId, DealershipSettings } from "@/hooks/useDealershipSettings";
 import { toast } from "sonner";
 import { ContentTab } from "./ContentTab";
@@ -705,14 +706,47 @@ function BulkInvite({ dealershipId, invitedEmails, onRefresh }: { dealershipId: 
 }
 
 /* ─── Training Config Tab ─── */
-function TrainingConfigTab({ dealershipId, settings, onSaved }: { dealershipId: string; settings: DealershipSettings | null; onSaved: () => void }) {
+interface LiveCourse {
+  id: string;
+  title: string;
+  category: string;
+  sort_order: number;
+}
+
+export function TrainingConfigTab({ dealershipId, settings, onSaved }: { dealershipId: string; settings: DealershipSettings | null; onSaved: () => void }) {
   const [saving, setSaving] = useState(false);
   const [enabledModules, setEnabledModules] = useState<string[]>(settings?.enabled_module_ids ?? trainingModules.map(m => m.id));
-  const [requiredModules, setRequiredModules] = useState<string[]>(settings?.required_module_ids ?? []);
+  const [liveCourses, setLiveCourses] = useState<LiveCourse[]>([]);
+  const [loadingLiveCourses, setLoadingLiveCourses] = useState(true);
   const [enabledCategories, setEnabledCategories] = useState<string[]>(settings?.enabled_scenario_categories ?? SCENARIO_CATEGORIES.map(c => c.value));
   const [enabledDifficulties, setEnabledDifficulties] = useState<string[]>(settings?.enabled_difficulty_levels ?? DIFFICULTY_LEVELS.map(d => d.value));
   const [deadlineDays, setDeadlineDays] = useState<string>(settings?.completion_deadline_days?.toString() ?? "");
   const [customBaseStatement, setCustomBaseStatement] = useState(settings?.custom_base_statement ?? "");
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingLiveCourses(true);
+    supabase
+      .from("dealership_modules")
+      .select("id,title,category,sort_order")
+      .eq("dealership_id", dealershipId)
+      .eq("is_active", true)
+      .order("sort_order")
+      .then(({ data }) => {
+        if (cancelled) return;
+        setLiveCourses(data || []);
+        setLoadingLiveCourses(false);
+      });
+    return () => { cancelled = true; };
+  }, [dealershipId]);
+
+  const hasEnabledBuiltInModules = trainingModules.some(m => enabledModules.includes(m.id));
+  const groupedLiveCourses = channelCategories
+    .map(category => ({
+      ...category,
+      courses: liveCourses.filter(course => (course.category || "phone") === category.id),
+    }))
+    .filter(group => group.courses.length > 0);
 
   const toggleInArray = (arr: string[], value: string) =>
     arr.includes(value) ? arr.filter(v => v !== value) : [...arr, value];
@@ -720,8 +754,6 @@ function TrainingConfigTab({ dealershipId, settings, onSaved }: { dealershipId: 
   const handleSave = async () => {
     setSaving(true);
     const payload = {
-      enabled_module_ids: enabledModules,
-      required_module_ids: requiredModules.filter(id => enabledModules.includes(id)),
       enabled_scenario_categories: enabledCategories,
       enabled_difficulty_levels: enabledDifficulties,
       completion_deadline_days: deadlineDays ? parseInt(deadlineDays) : null,
@@ -741,18 +773,39 @@ function TrainingConfigTab({ dealershipId, settings, onSaved }: { dealershipId: 
     <div className="space-y-6">
       {/* Enabled Modules */}
       <Card>
-        <CardHeader><CardTitle className="text-base">Enabled Modules</CardTitle></CardHeader>
-        <CardContent className="space-y-3">
-          {trainingModules.map(m => (
-            <div key={m.id} className="flex items-center space-x-3">
-              <Checkbox
-                id={`mod-${m.id}`}
-                checked={enabledModules.includes(m.id)}
-                onCheckedChange={() => setEnabledModules(prev => toggleInArray(prev, m.id))}
-              />
-              <Label htmlFor={`mod-${m.id}`} className="text-sm cursor-pointer">{m.title}</Label>
+        <CardHeader className="space-y-1">
+          <CardTitle className="text-base">Enabled Modules</CardTitle>
+          <p className="text-sm text-muted-foreground">These are your live courses. Turn a course on or off with the Active switch in the Content tab.</p>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          {loadingLiveCourses ? (
+            <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
+          ) : (
+            groupedLiveCourses.map(group => (
+              <section key={group.id} className="space-y-2">
+                <h3 className="text-sm font-medium">{group.name}</h3>
+                <ul className="space-y-2">
+                  {group.courses.map(course => (
+                    <li key={course.id} className="text-sm">{course.title}</li>
+                  ))}
+                </ul>
+              </section>
+            ))
+          )}
+          {hasEnabledBuiltInModules && (
+            <div className="space-y-3">
+              {trainingModules.map(m => (
+                <div key={m.id} className="flex items-center space-x-3">
+                  <Checkbox
+                    id={`mod-${m.id}`}
+                    checked={enabledModules.includes(m.id)}
+                    onCheckedChange={() => setEnabledModules(prev => toggleInArray(prev, m.id))}
+                  />
+                  <Label htmlFor={`mod-${m.id}`} className="text-sm cursor-pointer">{m.title}</Label>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
         </CardContent>
       </Card>
 

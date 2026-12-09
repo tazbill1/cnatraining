@@ -14,7 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Users, Activity, Mail, Loader2, Save, Settings, Plus, Wand2, UserPlus, X, ShieldCheck, User } from "lucide-react";
+import { ArrowLeft, Users, Activity, Mail, Loader2, Save, Settings, Plus, Wand2, UserPlus, X, ShieldCheck, User, Upload } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDistanceToNow } from "date-fns";
 import { trainingModules } from "@/lib/modules";
@@ -22,6 +22,7 @@ import { useDealershipSettingsForId, DealershipSettings } from "@/hooks/useDeale
 import { toast } from "sonner";
 import { ContentTab } from "./ContentTab";
 import { DrillsTab } from "./DrillsTab";
+import { InvitePerson, parseInviteRows, parseInviteText, splitAlreadyInvited } from "@/lib/inviteList";
 
 interface DealershipDetailProps {
   dealershipId: string;
@@ -100,7 +101,9 @@ export function DealershipDetail({ dealershipId, dealershipName, onBack }: Deale
     fetchAll();
   }, [fetchAll]);
 
-  if (loading || settingsLoading) {
+  // Keep the page mounted while refreshing so invite results stay on screen.
+  const firstLoad = loading && users.length === 0 && invitations.length === 0;
+  if (firstLoad || settingsLoading) {
     return (
       <div className="flex justify-center py-12">
         <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
@@ -510,6 +513,7 @@ function InviteSection({ dealershipId, invitations, onRefresh }: { dealershipId:
             Send Invite
           </Button>
         </div>
+        <BulkInvite dealershipId={dealershipId} invitedEmails={invitations.map((inv) => inv.email)} onRefresh={onRefresh} />
         {invitations.length > 0 && (
           <Table>
             <TableHeader>
@@ -555,6 +559,139 @@ function InviteSection({ dealershipId, invitations, onRefresh }: { dealershipId:
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/* ─── Invite a whole list ─── */
+function BulkInvite({ dealershipId, invitedEmails, onRefresh }: { dealershipId: string; invitedEmails: string[]; onRefresh: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [filePeople, setFilePeople] = useState<{ people: InvitePerson[]; missingNames: string[] } | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [results, setResults] = useState<{ sent: string[]; failed: { email: string; reason: string }[] } | null>(null);
+
+  const parsed = filePeople ?? parseInviteText(text);
+  const { toInvite, alreadyInvited } = splitAlreadyInvited(parsed.people, invitedEmails);
+  const sending = progress !== null;
+
+  const handleFile = async (file: File | undefined) => {
+    if (!file) return;
+    setResults(null);
+    try {
+      if (/\.xlsx$/i.test(file.name)) {
+        const { readSheet } = await import("read-excel-file/browser");
+        setFilePeople(parseInviteRows(await readSheet(file)));
+      } else {
+        setFilePeople(parseInviteText(await file.text()));
+      }
+      setFileName(file.name);
+      setText("");
+    } catch {
+      toast.error("Couldn't read that file. Use an Excel (.xlsx) or CSV file, or paste the list instead.");
+    }
+  };
+
+  const clearList = () => { setFilePeople(null); setFileName(null); setText(""); };
+
+  const sendAll = async () => {
+    const sent: string[] = [];
+    const failed: { email: string; reason: string }[] = [];
+    setResults(null);
+    setProgress({ done: 0, total: toInvite.length });
+    for (const person of toInvite) {
+      try {
+        const { data, error } = await supabase.functions.invoke("send-invite", {
+          body: { email: person.email, dealershipId, firstName: person.firstName, lastName: person.lastName },
+        });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+        sent.push(person.email);
+      } catch (err) {
+        failed.push({ email: person.email, reason: err instanceof Error ? err.message : "Failed to send invitation" });
+      }
+      setProgress({ done: sent.length + failed.length, total: toInvite.length });
+    }
+    setProgress(null);
+    setResults({ sent, failed });
+    if (sent.length) toast.success(`${sent.length} invitation${sent.length === 1 ? "" : "s"} sent`);
+    if (failed.length) toast.error(`${failed.length} invitation${failed.length === 1 ? "" : "s"} could not be sent`);
+    if (!failed.length) clearList();
+    onRefresh();
+  };
+
+  if (!open) {
+    return (
+      <Button variant="outline" className="w-full sm:w-auto min-h-12" onClick={() => setOpen(true)}>
+        <Upload className="w-4 h-4 mr-1" /> Invite a list of people
+      </Button>
+    );
+  }
+
+  return (
+    <div className="rounded-lg border p-4 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-medium text-sm">Invite a list of people</p>
+        <Button variant="ghost" size="sm" disabled={sending} onClick={() => { setOpen(false); setResults(null); }} aria-label="Close list invite">
+          <X className="w-4 h-4" />
+        </Button>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Upload an Excel or CSV file with first name, last name and email, or paste the rows below. Everyone is invited as a salesperson.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label htmlFor="bulk-invite-file" className="inline-flex items-center min-h-12 px-4 rounded-md border cursor-pointer text-sm font-medium hover:bg-accent">
+          <Upload className="w-4 h-4 mr-2" /> Choose file
+        </Label>
+        <input
+          id="bulk-invite-file"
+          type="file"
+          accept=".xlsx,.csv,.txt"
+          className="sr-only"
+          disabled={sending}
+          onChange={(e) => { void handleFile(e.target.files?.[0]); e.target.value = ""; }}
+        />
+        {fileName && (
+          <span className="text-sm text-muted-foreground inline-flex items-center gap-1">
+            {fileName}
+            <Button variant="ghost" size="sm" className="h-7 px-2" disabled={sending} onClick={clearList}>Remove</Button>
+          </span>
+        )}
+      </div>
+      {!fileName && (
+        <Textarea
+          aria-label="Paste a list of people"
+          placeholder={"Jane, Smith, jane@example.com\nSam, Lee, sam@example.com"}
+          rows={4}
+          value={text}
+          disabled={sending}
+          onChange={(e) => { setText(e.target.value); setResults(null); }}
+        />
+      )}
+      {(parsed.people.length > 0 || parsed.missingNames.length > 0) && (
+        <div className="text-sm space-y-1" data-testid="bulk-invite-summary">
+          <p><span className="font-medium">{toInvite.length}</span> to invite{toInvite.length > 0 && <>: <span className="text-muted-foreground">{toInvite.map((p) => `${p.firstName} ${p.lastName}`).join(", ")}</span></>}</p>
+          {alreadyInvited.length > 0 && (
+            <p>{alreadyInvited.length} already invited, skipped: <span className="text-muted-foreground">{alreadyInvited.map((p) => `${p.firstName} ${p.lastName}`).join(", ")}</span></p>
+          )}
+          {parsed.missingNames.length > 0 && (
+            <p className="text-destructive">Missing a first or last name, skipped: {parsed.missingNames.join(", ")}</p>
+          )}
+        </div>
+      )}
+      {results && (
+        <div className="text-sm space-y-1" data-testid="bulk-invite-results">
+          <p>{results.sent.length} invitation{results.sent.length === 1 ? "" : "s"} sent.</p>
+          {results.failed.map((f) => (
+            <p key={f.email} className="text-destructive">{f.email}: {f.reason}</p>
+          ))}
+        </div>
+      )}
+      <Button className="min-h-12" onClick={sendAll} disabled={sending || toInvite.length === 0}>
+        {sending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Mail className="w-4 h-4 mr-1" />}
+        {sending ? `Sending ${progress.done} of ${progress.total}…` : `Send ${toInvite.length} invite${toInvite.length === 1 ? "" : "s"}`}
+      </Button>
+    </div>
   );
 }
 

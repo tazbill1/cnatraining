@@ -18,3 +18,4 @@
 - Scenario badges use scenarioLabel, and unavailable offerings use ComingSoon or omit empty catalog categories. Why: source-specific Custom/module labels and empty destinations confuse learners.
 - Google returns to the public /auth callback and navigates to the stored same-origin /dashboard destination after hydration; /auth also handles password-recovery events and links. Why: protected callbacks can lose OAuth state, and email redirects must not bypass password reset.
 - Retain bun.lock as the current Bun lockfile; remove only the superseded binary bun.lockb, and keep package-lock.json until the hosted installer is confirmed. Why: manager choice is not established by the build script alone.
+- List invites (Admin → dealership → "Invite a list of people") parse with src/lib/inviteList and call send-invite once per person, skipping emails already in invitations. Why: one server-checked invite path; re-inviting an existing invite marks it accepted without emailing.

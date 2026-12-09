@@ -26,4 +26,4 @@
 - Role-plays are scoreable only at MIN_SALESPERSON_TURNS in _shared/sessionRules.ts (re-exported by src/lib/sessionRules.ts); evaluate-session enforces it before the AI call and the End Session button mirrors it. useTrainingSession creates the training_sessions row lazily on the first sent message through one shared promise per attempt, and Restart/Back mark a too-short row 'abandoned'. Why: empty conversations were being scored and opening a scenario left junk rows.
 - Function failures shown to users use aiInvokeError. Why: show the server's reason.
 - Missing lazy-page files: src/lib/staleChunkReload reloads once. Why: blank tabs after publish.
-- invitations: managers SELECT/DELETE only; send-invite writes, 403s other dealerships (ownRows); handle_new_user caps role by invited_by. Why: no takeovers/minted admins.
+- invitations: managers SELECT/DELETE only; send-invite writes, 403s other dealerships; handle_new_user caps role by invited_by. Why: no takeovers/minted admins.

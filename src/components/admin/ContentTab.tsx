@@ -208,7 +208,6 @@ export function ContentTab({ dealershipId }: ContentTabProps) {
         body: {
           dealershipId,
           moduleIds: pendingModules.map((m) => m.id),
-          siteUrl: window.location.origin,
         },
       });
       if (error) throw error;

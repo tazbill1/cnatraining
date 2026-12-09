@@ -1,15 +1,18 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
+import { authenticateCronRequest } from '../_shared/cron-auth.ts'
 import { sendAppEmail } from '../_shared/sendAppEmail.ts'
 import { sendCourseAssignmentEmail } from '../_shared/courseAssignmentEmail.ts'
 import { sendGameAssignmentEmail } from '../_shared/gameAssignmentEmail.ts'
 
 // Runs on a daily cron. Sends:
-//   - Manager weekly digest to admins/super_admins on Mondays
+//   - Manager weekly digest to managers/super_admins on Mondays
 //   - Learning nudges to reps with modules started 3+ days ago but not completed
 //
-// Auth: cron calls with service-role key in the Authorization header. Also
-// accepts a signed-in super_admin for manual test invocation.
+// Auth: the daily schedule calls with the managed scheduling secret
+// (_shared/cron-auth.ts). Also accepts a signed-in super_admin for a manual run.
+// module_completions stores custom courses as 'dealership-<uuid>'; progress
+// and assignment rows hold the bare uuid.
 
 const SITE_NAME = 'Automotive Sales Pro'
 const SITE_URL = 'https://automotivesalespro.com'
@@ -31,10 +34,10 @@ Deno.serve(async (req) => {
     return json({ error: 'Server configuration error' }, 500)
   }
 
-  // Authorize: allow service_role (cron) or a super_admin user
+  // Authorize: the managed schedule, or a signed-in super_admin
   const authHeader = req.headers.get('Authorization') ?? ''
   const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : ''
-  let authorized = bearer === supabaseServiceKey
+  let authorized = authenticateCronRequest(req) === null
   if (!authorized && bearer) {
     const userClient = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
@@ -49,7 +52,10 @@ Deno.serve(async (req) => {
       if (roles?.some((r: any) => r.role === 'super_admin')) authorized = true
     }
   }
-  if (!authorized) return json({ error: 'Unauthorized' }, 401)
+  if (!authorized) {
+    console.warn('send-scheduled-emails: rejected an unauthorized call')
+    return json({ error: 'Unauthorized' }, 401)
+  }
 
   let opts: { forceDigest?: boolean; forceNudges?: boolean } = {}
   try {
@@ -160,7 +166,7 @@ Deno.serve(async (req) => {
           .from('user_roles')
           .select('user_id, role')
           .in('user_id', repIds)
-          .in('role', ['admin', 'super_admin'])
+          .in('role', ['manager', 'super_admin'])
         const managerIds = new Set((managerRoles || []).map((r: any) => r.user_id))
         // Also include any super_admin regardless of dealership? Keep scope tight.
         const managers = repList.filter((r: any) => managerIds.has(r.user_id))
@@ -232,7 +238,7 @@ Deno.serve(async (req) => {
           .from('module_completions')
           .select('user_id, module_id')
           .in('user_id', userIds)
-          .in('module_id', moduleIds),
+          .in('module_id', moduleIds.map((id) => `dealership-${id}`)),
         supabase
           .from('dealership_modules')
           .select('id, title, is_active')
@@ -268,7 +274,7 @@ Deno.serve(async (req) => {
       for (const p of latest.values()) {
         const mod = modMap.get(p.module_id) as any
         if (!mod || mod.is_active === false) continue
-        if (completedSet.has(`${p.user_id}:${p.module_id}`)) continue
+        if (completedSet.has(`${p.user_id}:dealership-${p.module_id}`)) continue
         const profile = profileMap.get(p.user_id) as any
         if (!profile?.email) continue
         if (recentNudges.has(`${profile.email}:${p.module_id}`)) continue
@@ -292,7 +298,7 @@ Deno.serve(async (req) => {
             siteUrl: SITE_URL,
             firstName,
             moduleTitle: mod.title || 'Your module',
-            moduleUrl: `${LEARN_URL}/${p.module_id}`,
+            moduleUrl: `${LEARN_URL}/dealership/${p.module_id}`,
             daysSince,
           },
           metadata: { module_id: p.module_id, user_id: p.user_id },
@@ -384,6 +390,7 @@ Deno.serve(async (req) => {
     console.error('game assignment email error', err)
   }
 
+  console.log('send-scheduled-emails finished', JSON.stringify(results))
   return json({ ok: true, ...results }, 200)
 })
 

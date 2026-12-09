@@ -6,12 +6,15 @@ import { corsHeaders } from '../_shared/cors.ts'
 // dealership, then marks those modules as announced.
 //
 // Body:
-//   { dealershipId: string, siteUrl?: string, moduleIds?: string[] }
+//   { dealershipId: string, moduleIds?: string[] }
 // If moduleIds is provided, only those modules are announced. Otherwise
 // all active un-announced modules for the dealership are batched.
 //
-// Auth: verify_jwt = true. Caller must be super_admin OR belong to the
-// dealership.
+// Auth: verify_jwt = true. Caller must be super_admin, OR a manager whose
+// profile dealership is the one being emailed. Links always use SITE_URL;
+// the request body cannot change where the email points.
+
+const SITE_URL = 'https://automotivesalespro.com'
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -45,7 +48,6 @@ Deno.serve(async (req) => {
   let body: {
     dealershipId?: string
     moduleIds?: string[]
-    siteUrl?: string
     // legacy
     moduleId?: string
   }
@@ -88,8 +90,10 @@ Deno.serve(async (req) => {
   ])
   const isSuperAdmin =
     !!roles?.some((r: { role: string }) => r.role === 'super_admin')
-  const sameDealership = callerProfile?.dealership_id === dealershipId
-  if (!isSuperAdmin && !sameDealership) {
+  const isManager = !!roles?.some((r: { role: string }) => r.role === 'manager')
+  const sameDealership =
+    !!callerProfile?.dealership_id && callerProfile.dealership_id === dealershipId
+  if (!isSuperAdmin && !(isManager && sameDealership)) {
     return json({ error: 'Forbidden' }, 403)
   }
 
@@ -146,8 +150,7 @@ Deno.serve(async (req) => {
     ),
   )
 
-  const siteUrl = (body.siteUrl || '').replace(/\/$/, '')
-  const base = siteUrl || 'https://automotivesalespro.com'
+  const base = SITE_URL
   const moduleItems = pendingModules.map((m: any) => ({
     title: m.title,
     description: m.description || '',

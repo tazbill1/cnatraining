@@ -612,6 +612,10 @@ export default function DealershipModuleContent() {
               {currentStage === 0 ? "Back to Learn" : "Previous"}
             </Button>
             {(() => {
+              if (current.type === "practice" && current.index !== undefined && hasQuiz) {
+                const decisionPoints = practiceScenarios[current.index].decision_points;
+                if (!Array.isArray(decisionPoints) || decisionPoints.length === 0) return null;
+              }
               const videoKey =
                 current.type === "intro" && hasVideo
                   ? `intro${videoStamp(module.video_url)}`

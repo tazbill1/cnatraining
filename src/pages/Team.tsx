@@ -24,6 +24,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { logger } from "@/lib/logger";
+import { aiInvokeError } from "@/lib/aiErrors";
 import { downloadCsv } from "@/lib/csvExport";
 import { TeamProgressDashboard } from "@/components/team/TeamProgressDashboard";
 import { CourseAssignmentsPanel } from "@/components/team/CourseAssignmentsPanel";
@@ -203,13 +204,13 @@ export default function Team() {
       const { data, error } = await supabase.functions.invoke("admin-delete-user", {
         body: { email },
       });
-      if (error) throw error;
+      if (error) throw await aiInvokeError(error, "Failed to remove this person. Please try again.");
       if (data?.error) throw new Error(data.error);
       toast.success(`Removed ${email}`);
       fetchEngagementData();
       fetchInvitations();
     } catch (err: any) {
-      toast.error(`Failed to remove: ${err.message}`);
+      toast.error(err instanceof Error && err.message ? err.message : "Failed to remove this person. Please try again.");
     }
   };
 
@@ -219,12 +220,12 @@ export default function Team() {
       const { data, error } = await supabase.functions.invoke("admin-delete-user", {
         body: { email },
       });
-      if (error) throw error;
+      if (error) throw await aiInvokeError(error, "Failed to cancel the invitation. Please try again.");
       if (data?.error) throw new Error(data.error);
       toast.success(`Invitation cancelled`);
       fetchInvitations();
     } catch (err: any) {
-      toast.error(`Failed to cancel: ${err.message}`);
+      toast.error(err instanceof Error && err.message ? err.message : "Failed to cancel the invitation. Please try again.");
     }
   };
 

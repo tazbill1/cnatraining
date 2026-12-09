@@ -110,9 +110,24 @@ Deno.serve(async (req) => {
     // Check if already invited
     const { data: existing } = await adminClient
       .from("invitations")
-      .select("id, status")
+      .select("id, status, dealership_id")
       .eq("email", trimmedEmail)
       .maybeSingle();
+
+    // A manager may only touch invitations that belong to their own dealership.
+    const OTHER_DEALERSHIP = "This person has already been invited by another dealership.";
+    const forbidden = () =>
+      new Response(JSON.stringify({ error: OTHER_DEALERSHIP }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    if (existing && !isSuperAdmin && existing.dealership_id !== inviteDealershipId) {
+      return forbidden();
+    }
+    // Defence in depth: every later write to an existing invitation is also
+    // filtered by dealership for managers, so it can never reach another dealership's row.
+    // deno-lint-ignore no-explicit-any
+    const ownRows = (query: any) => (isSuperAdmin ? query : query.eq("dealership_id", inviteDealershipId));
 
     if (existing && existing.status === "accepted") {
       return new Response(
@@ -150,7 +165,7 @@ Deno.serve(async (req) => {
     if (inviteError) {
       // Clean up invitation record if email fails
       if (!existing) {
-        await adminClient.from("invitations").delete().eq("email", trimmedEmail);
+        await ownRows(adminClient.from("invitations").delete().eq("email", trimmedEmail));
       }
       const msg = (inviteError as any)?.message || "";
       if (msg.toLowerCase().includes("already been registered") || msg.toLowerCase().includes("already exists")) {
@@ -171,10 +186,7 @@ Deno.serve(async (req) => {
             .maybeSingle();
           if (profileError) throw profileError;
           if (existingProfile?.dealership_id && existingProfile.dealership_id !== inviteDealershipId && !isSuperAdmin) {
-            return new Response(
-              JSON.stringify({ error: "This user belongs to another dealership. Contact a WerkandMe admin." }),
-              { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-            );
+            return forbidden();
           }
 
           const { data: existingRoles, error: rolesError } = await adminClient
@@ -194,7 +206,7 @@ Deno.serve(async (req) => {
           }
           const acceptedFields = { status: "accepted", used_at: new Date().toISOString(), dealership_id: inviteDealershipId, role: inviteRole, ...nameFields };
           const { error: acceptedError } = existing
-            ? await adminClient.from("invitations").update(acceptedFields).eq("id", existing.id)
+            ? await ownRows(adminClient.from("invitations").update(acceptedFields).eq("id", existing.id))
             : await adminClient.from("invitations").insert({ email: trimmedEmail, invited_by: user.id, ...acceptedFields });
           if (acceptedError) throw acceptedError;
           return new Response(
@@ -211,10 +223,13 @@ Deno.serve(async (req) => {
     }
 
     // Mark as sent
-    await adminClient
-      .from("invitations")
-      .update({ status: "sent", role: inviteRole, dealership_id: inviteDealershipId, ...nameFields })
-      .eq("email", trimmedEmail);
+    const { error: sentError } = await ownRows(
+      adminClient
+        .from("invitations")
+        .update({ status: "sent", role: inviteRole, dealership_id: inviteDealershipId, ...nameFields })
+        .eq("email", trimmedEmail)
+    );
+    if (sentError) throw sentError;
 
     return new Response(
       JSON.stringify({ success: true, message: `Invitation sent to ${trimmedEmail}` }),

@@ -1,5 +1,6 @@
 import { Component, ErrorInfo, ReactNode } from "react";
 import { logger } from "@/lib/logger";
+import { isStaleChunkError, reloadOnceForStaleChunk } from "@/lib/staleChunkReload";
 
 interface Props {
   children: ReactNode;
@@ -8,19 +9,25 @@ interface Props {
 interface State {
   hasError: boolean;
   error: Error | null;
+  reloading: boolean;
 }
 
 export class ErrorBoundary extends Component<Props, State> {
   constructor(props: Props) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, reloading: false };
   }
 
-  static getDerivedStateFromError(error: Error): State {
+  static getDerivedStateFromError(error: Error): Partial<State> {
     return { hasError: true, error };
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    // A page's code file vanished after a publish: reload once to pick up the new version.
+    if (isStaleChunkError(error) && reloadOnceForStaleChunk()) {
+      this.setState({ reloading: true });
+      return;
+    }
     logger.error("ErrorBoundary caught a render error", error);
     logger.error("Component stack", errorInfo.componentStack);
   }
@@ -30,6 +37,7 @@ export class ErrorBoundary extends Component<Props, State> {
   };
 
   render() {
+    if (this.state.reloading) return null;
     if (this.state.hasError) {
       return (
         <div

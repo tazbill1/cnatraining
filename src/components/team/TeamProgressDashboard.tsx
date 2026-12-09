@@ -17,10 +17,13 @@ interface ModuleProgress {
 }
 
 interface TeamProgressDashboardProps {
+  /** People who have signed in at least once (super admins left out). */
   userIds: string[];
+  /** Invited people in the same dealership who have never signed in. */
+  notSignedInCount?: number;
 }
 
-export function TeamProgressDashboard({ userIds }: TeamProgressDashboardProps) {
+export function TeamProgressDashboard({ userIds, notSignedInCount = 0 }: TeamProgressDashboardProps) {
   const { loading, modules, completed: totalCompletions, percent: avgCompletion } = useCertificationProgress(userIds, "completions");
 
   if (loading) {
@@ -40,6 +43,10 @@ export function TeamProgressDashboard({ userIds }: TeamProgressDashboardProps) {
 
   return (
     <div className="space-y-6">
+      <p className="text-xs text-muted-foreground">
+        Counting {userIds.length} {userIds.length === 1 ? "person who has" : "people who have"} signed in.
+        {notSignedInCount > 0 && ` ${notSignedInCount} invited ${notSignedInCount === 1 ? "person hasn't" : "people haven't"} signed in yet.`}
+      </p>
       {/* Summary row */}
       <div className="grid grid-cols-3 gap-3">
         <Card>
@@ -94,7 +101,7 @@ export function TeamProgressDashboard({ userIds }: TeamProgressDashboardProps) {
           </CardHeader>
           <CardContent className="p-4 pt-2 space-y-4">
             {modules.map((m) => {
-              const pct = Math.round((m.completedCount / m.totalUsers) * 100);
+              const pct = m.totalUsers > 0 ? Math.round((m.completedCount / m.totalUsers) * 100) : 0;
               return (
                 <div key={m.moduleId}>
                   <div className="flex items-center justify-between text-sm mb-1">

@@ -1,8 +1,8 @@
 import { fetchDealershipMetrics } from "@/lib/dealershipMetrics";
 import { displayUserName } from "@/lib/userDisplay";
-import { getActivityStatus, isActiveInLastWeek } from "@/lib/teamActivity";
+import { getActivityStatus, isActiveInLastWeek, progressPopulation, resolveLastActive } from "@/lib/teamActivity";
 import { AUTH_EMAIL_REDIRECT } from "@/lib/authLinks";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useNavigate } from "react-router-dom";
 import { UserDetailPanel } from "@/components/team/UserDetailPanel";
@@ -36,7 +36,10 @@ interface UserEngagement {
   dealership_id?: string | null;
   full_name: string;
   email: string;
+  /** Later of last sign-in and latest completed practice session; null when never signed in. */
   last_active_at: string | null;
+  has_signed_in: boolean;
+  is_super_admin: boolean;
   total_sessions: number;
   avg_score: number;
   last_session_date: string | null;
@@ -72,6 +75,9 @@ export default function Team() {
   const [resendingId, setResendingId] = useState<string | null>(null);
   const [selectedUser, setSelectedUser] = useState<{ userId: string; name: string } | null>(null);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [showAllInvitations, setShowAllInvitations] = useState(false);
+  const scopeRef = useRef(scopeDealershipId);
+  scopeRef.current = scopeDealershipId;
   const [teamSessions, setTeamSessions] = useState<Array<{
     user_id: string;
     score: number;
@@ -137,11 +143,12 @@ export default function Team() {
     }
   };
   const fetchInvitations = async () => {
-    const { data } = await supabase
-      .from("invitations")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (data) setInvitations(data as Invitation[]);
+    const scope = scopeDealershipId;
+    let query = supabase.from("invitations").select("*");
+    if (scope) query = query.eq("dealership_id", scope);
+    const { data } = await query.order("created_at", { ascending: false });
+    // Ignore a slower answer for a dealership that is no longer selected.
+    if (data && scopeRef.current === scope) setInvitations(data as Invitation[]);
   };
 
   const handleSendInvite = async () => {
@@ -231,7 +238,8 @@ export default function Team() {
 
   const fetchEngagementData = async () => {
     try {
-      const { profiles, sessions } = await fetchDealershipMetrics(scopeDealershipId);
+      const { profiles, sessions, roles } = await fetchDealershipMetrics(scopeDealershipId);
+      const superAdminIds = new Set(roles.filter((r) => r.role === "super_admin").map((r) => r.user_id));
 
       const userEngagement: UserEngagement[] = (profiles || []).map((profile) => {
         const userSessions = (sessions || []).filter((s) => s.user_id === profile.user_id);
@@ -249,7 +257,9 @@ export default function Team() {
           dealership_id: profile.dealership_id,
           full_name: displayUserName(profile.full_name, profile.email),
           email: profile.email,
-          last_active_at: profile.last_active_at,
+          last_active_at: resolveLastActive(profile.last_sign_in_at, completedSessions.map((s) => s.completed_at || s.started_at)),
+          has_signed_in: !!profile.last_sign_in_at,
+          is_super_admin: superAdminIds.has(profile.user_id),
           total_sessions: completedSessions.length,
           avg_score: avgScore,
           last_session_date: lastSession?.started_at || null,
@@ -319,6 +329,8 @@ export default function Team() {
 
   const activeUsers = users.filter((u) => isActiveInLastWeek(u.last_active_at));
   const inactiveUsers = users.filter((u) => !isActiveInLastWeek(u.last_active_at));
+  const progress = progressPopulation(users);
+  const visibleInvitations = showAllInvitations ? invitations : invitations.slice(0, 5);
 
   return (
     <AuthGuard>
@@ -430,7 +442,7 @@ export default function Team() {
                 <div className="mt-4">
                   <Label className="text-xs text-muted-foreground mb-2 block">Recent Invitations</Label>
                   <div className="space-y-2">
-                    {invitations.slice(0, 5).map((inv) => (
+                    {visibleInvitations.map((inv) => (
                       <div key={inv.id} className="flex items-center justify-between text-sm p-2 rounded-lg bg-muted/30">
                         <span className="truncate">{inv.email}</span>
                         <div className="flex items-center gap-2">
@@ -486,6 +498,16 @@ export default function Team() {
                       </div>
                     ))}
                   </div>
+                  {invitations.length > 5 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="mt-1 -ml-2 h-7 px-2 text-xs"
+                      onClick={() => setShowAllInvitations((open) => !open)}
+                    >
+                      {showAllInvitations ? "Show fewer" : `Show all (${invitations.length})`}
+                    </Button>
+                  )}
                 </div>
               )}
             </CardContent>
@@ -630,7 +652,7 @@ export default function Team() {
             </TabsContent>
 
             <TabsContent value="progress">
-              <TeamProgressDashboard userIds={users.map((u) => u.user_id)} />
+              <TeamProgressDashboard userIds={progress.userIds} notSignedInCount={progress.notSignedInCount} />
             </TabsContent>
 
             <TabsContent value="assignments">

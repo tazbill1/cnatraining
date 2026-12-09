@@ -1,4 +1,5 @@
 import { fetchDealershipMetrics } from "@/lib/dealershipMetrics";
+import { resolveLastActive } from "@/lib/teamActivity";
 import { displayUserName } from "@/lib/userDisplay";
 import { useSessionTitles } from "@/hooks/useSessionTitles";
 import { useEffect, useState, useCallback } from "react";
@@ -37,6 +38,7 @@ interface ProfileRow {
   full_name: string;
   email: string;
   last_active_at: string | null;
+  last_sign_in_at?: string | null;
   created_at: string;
   role?: string;
 }
@@ -47,6 +49,7 @@ interface SessionRow {
   score: number | null;
   status: string | null;
   started_at: string;
+  completed_at?: string | null;
   user_id: string;
 }
 
@@ -208,6 +211,11 @@ function SettingsGuard({ dealershipId, settings, onInitialized, children }: { de
 /* ─── Overview Tab (existing content) ─── */
 function OverviewTab({ users, sessions, invitations, dealershipId, onRefresh }: { users: ProfileRow[]; sessions: SessionRow[]; invitations: InvitationRow[]; dealershipId: string; onRefresh: () => void }) {
   const getSessionTitle = useSessionTitles();
+  // Same rule as the Team page: later of last sign-in and latest completed practice session.
+  const lastActiveByUser = new Map(users.map((u) => [u.user_id, resolveLastActive(
+    u.last_sign_in_at,
+    sessions.filter((s) => s.user_id === u.user_id && s.status === "completed").map((s) => s.completed_at || s.started_at),
+  )]));
   const [assignOpen, setAssignOpen] = useState(false);
   const [unassignedUsers, setUnassignedUsers] = useState<ProfileRow[]>([]);
   const [loadingUnassigned, setLoadingUnassigned] = useState(false);
@@ -348,7 +356,7 @@ function OverviewTab({ users, sessions, invitations, dealershipId, onRefresh }: 
                     )}
                   </TableCell>
                   <TableCell className="text-muted-foreground text-sm">
-                    {u.last_active_at ? formatDistanceToNow(new Date(u.last_active_at), { addSuffix: true }) : "Never"}
+                    {lastActiveByUser.get(u.user_id) ? formatDistanceToNow(new Date(lastActiveByUser.get(u.user_id)!), { addSuffix: true }) : "Never"}
                   </TableCell>
                   <TableCell className="text-muted-foreground text-sm">
                     {formatDistanceToNow(new Date(u.created_at), { addSuffix: true })}

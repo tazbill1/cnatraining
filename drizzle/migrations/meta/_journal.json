@@ -99,6 +99,13 @@
       "when": 1796787274646,
       "tag": "0013_close_invitation_role_escalation",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796789453288,
+      "tag": "0014_accept_invitations_on_first_sign_in",
+      "breakpoints": true
     }
   ]
 }

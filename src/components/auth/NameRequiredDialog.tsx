@@ -51,7 +51,7 @@ export function NameRequiredDialog() {
   return (
     <Dialog open>
       <DialogContent
-        className="sm:max-w-md [&>button]:hidden"
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md [&>button]:hidden"
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
@@ -61,20 +61,27 @@ export function NameRequiredDialog() {
             Your first and last name show on leaderboards, certificates and team reports.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="req-first">First name</Label>
-            <Input id="req-first" value={first} maxLength={60} onChange={(e) => setFirst(e.target.value)} className="h-12" />
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="req-first">First name</Label>
+              <Input id="req-first" value={first} maxLength={60} onChange={(e) => setFirst(e.target.value)} className="h-12" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="req-last">Last name</Label>
+              <Input id="req-last" value={last} maxLength={60} onChange={(e) => setLast(e.target.value)} className="h-12" />
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="req-last">Last name</Label>
-            <Input id="req-last" value={last} maxLength={60} onChange={(e) => setLast(e.target.value)} className="h-12"
-              onKeyDown={(e) => e.key === "Enter" && save()} />
-          </div>
-        </div>
-        <Button className="h-12 w-full" onClick={save} disabled={saving}>
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save and continue"}
-        </Button>
+          <Button type="submit" className="h-12 w-full" style={{ display: "inline-flex" }} disabled={saving}>
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save and continue"}
+          </Button>
+        </form>
       </DialogContent>
     </Dialog>
   );

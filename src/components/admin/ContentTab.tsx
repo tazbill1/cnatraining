@@ -9,12 +9,13 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Loader2, Pencil, Trash2, GripVertical, Upload, BookOpen, Video, FileText, ChevronDown, ChevronRight, Mail } from "lucide-react";
+import { Plus, Loader2, Pencil, Trash2, GripVertical, Upload, Download, BookOpen, Video, FileText, ChevronDown, ChevronRight, Mail } from "lucide-react";
 import { PracticeScenarioManager } from "./PracticeScenarioManager";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { trainingModules } from "@/lib/modules";
 import { channelCategories } from "@/lib/categories";
+import { trainingVideoPath } from "@/lib/trainingVideoPath";
 
 interface DealershipModule {
   id: string;
@@ -380,6 +381,7 @@ export function ContentTab({ dealershipId }: ContentTabProps) {
 
   // --- Video upload ---
   const [uploading, setUploading] = useState(false);
+  const [downloadingVideo, setDownloadingVideo] = useState(false);
 
   const handleVideoUpload = async (file: File, onUrl: (url: string) => void) => {
     setUploading(true);
@@ -395,6 +397,39 @@ export function ContentTab({ dealershipId }: ContentTabProps) {
     onUrl(`training-videos/${path}`);
     setUploading(false);
     toast.success("Video uploaded");
+  };
+
+  const handleVideoDownload = async (source: string, label?: string) => {
+    const trimmed = source.trim();
+    if (!trimmed) return;
+    setDownloadingVideo(true);
+    try {
+      const path = trainingVideoPath(trimmed, import.meta.env.VITE_SUPABASE_URL);
+      if (!path) {
+        window.open(trimmed, "_blank", "noopener,noreferrer");
+        return;
+      }
+      const ext = path.split(".").pop()?.split("?")[0] || "mp4";
+      const base = (label || path.split("/").pop()?.replace(/\.[^.]+$/, "") || "training-video")
+        .replace(/[^a-zA-Z0-9_-]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      const filename = `${base || "training-video"}.${ext}`;
+      const { data, error } = await supabase.storage
+        .from("training-videos")
+        .createSignedUrl(path, 60, { download: filename });
+      if (error || !data?.signedUrl) {
+        toast.error("Could not prepare video download");
+        return;
+      }
+      const a = document.createElement("a");
+      a.href = data.signedUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } finally {
+      setDownloadingVideo(false);
+    }
   };
 
   if (loading) {
@@ -629,6 +664,19 @@ export function ContentTab({ dealershipId }: ContentTabProps) {
                     if (file) handleVideoUpload(file, setFormVideoUrl);
                   }} />
                 </label>
+                {formVideoUrl.trim() && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={downloadingVideo}
+                    aria-label="Download intro video"
+                    title="Download video"
+                    onClick={() => handleVideoDownload(formVideoUrl, formVideoTitle || formTitle)}
+                  >
+                    {downloadingVideo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -695,6 +743,19 @@ export function ContentTab({ dealershipId }: ContentTabProps) {
                       if (file) handleVideoUpload(file, setSectionVideoUrl);
                     }} />
                   </label>
+                  {sectionVideoUrl.trim() && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      disabled={downloadingVideo}
+                      aria-label="Download lesson video"
+                      title="Download video"
+                      onClick={() => handleVideoDownload(sectionVideoUrl, sectionTitle)}
+                    >
+                      {downloadingVideo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                    </Button>
+                  )}
                 </div>
               </div>
             )}
